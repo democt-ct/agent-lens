@@ -1,0 +1,389 @@
+@import "tailwindcss";
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   AgentLens 界面 v2 · 设计 token
+   ① @theme         基础 token：字体 / 字号 / 间距 / 圆角 / 动效（静态值）
+   ② @theme inline  语义 token：颜色与阴影，实际取值在 :root / html.dark 里切换
+   ③ 基础样式 + 少量组件类
+   组件里只用语义类名（bg-surface / text-fg / border-line …），不直接写色值。
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* 深色模式跟随 <html> 上的 .dark 类（ThemeToggle 或 index.html 的启动脚本写入）。
+   不直接用媒体查询，这样手动选择才能覆盖系统偏好。 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* 字体：全部走系统字体栈，不加载外部字体 */
+  --font-sans:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", ui-monospace, Consolas, "SF Mono", Menlo, monospace;
+
+  /* 字号阶梯：11 / 12 / 13 / 14 / 16 / 20，KPI 数字单独一档 20px */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.25rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-kpi: 1.25rem;
+  --text-kpi--line-height: 1.5rem;
+  --text-kpi--letter-spacing: -0.01em;
+
+  /* 间距 */
+  --spacing-gutter: clamp(1rem, 2.4vw, 2rem); /* 页面左右留白，随视口微调 */
+  --spacing-panel: 1rem; /* 面板内边距 */
+  --spacing-stack: 1rem; /* 面板之间 */
+
+  /* 圆角：条 3 / 徽标 4 / 控件 6 / 面板 10 / 抽屉 14 */
+  --radius-xs: 0.1875rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+
+  /* 动效 */
+  --animate-slide-up: slide-up 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-right: slide-right 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-fade-in: fade-in 0.15s ease-out;
+  --animate-progress: progress 1.1s ease-in-out infinite;
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  /* 右侧轻抽屉(转成评测用例)从右边滑入 */
+  @keyframes slide-right {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  @keyframes progress {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  /* 遮罩淡入 */
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@theme inline {
+  /* 页面与面板 */
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  /* 文字 */
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-fg-on-fill: var(--fg-on-fill);
+
+  /* 强调色：选中态 / 链接 / 主按钮 / 焦点 */
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+
+  /* 运行状态 */
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-fg: var(--danger-fg);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+
+  /* Span 类型：时间条颜色 / 徽标底色 / 徽标文字 */
+  --color-type-llm: var(--type-llm);
+  --color-type-llm-soft: var(--type-llm-soft);
+  --color-type-llm-fg: var(--type-llm);
+  --color-type-tool: var(--type-tool);
+  --color-type-tool-soft: var(--type-tool-soft);
+  --color-type-tool-fg: var(--type-tool);
+  --color-type-retrieval: var(--type-retrieval);
+  --color-type-retrieval-soft: var(--type-retrieval-soft);
+  --color-type-retrieval-fg: var(--type-retrieval);
+  --color-type-chain: var(--type-chain);
+  --color-type-chain-soft: var(--type-chain-soft);
+  --color-type-chain-fg: var(--type-chain);
+
+  /* 条内文字，以及出错 / 超时条 */
+  --color-on-bar: var(--on-bar);
+  --color-bar-error: var(--bar-error);
+  --color-bar-timeout: var(--bar-timeout);
+
+  /* 时间线辅助：树形引导线 / 刻度网格 / 抽屉遮罩 */
+  --color-guide: var(--guide);
+  --color-grid: var(--grid);
+  --color-scrim: var(--scrim);
+
+  /* JSON 语法高亮 */
+  --color-json-key: var(--json-key);
+  --color-json-str: var(--json-str);
+  --color-json-num: var(--json-num);
+  --color-json-bool: var(--json-bool);
+  --color-json-punct: var(--json-punct);
+
+  /* 分类色：按模型拆成本等小图表（沿用主色板，不引入新色相） */
+  --color-cat-1: var(--type-llm);
+  --color-cat-2: var(--type-tool);
+  --color-cat-3: var(--accent);
+  --color-cat-4: var(--type-retrieval);
+  --color-cat-5: var(--type-chain);
+
+  /* 阴影 */
+  --shadow-panel: var(--elevation-panel);
+  --shadow-pop: var(--elevation-pop);
+  --shadow-drawer: var(--elevation-drawer);
+}
+
+/* ───────── ② 浅色主题取值 ───────── */
+:root {
+  color-scheme: light;
+
+  --page: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --surface-3: #eceef2;
+  --line: #e4e7ec;
+  --line-strong: #cfd4dc;
+
+  --fg: #14181f;
+  --fg-2: #434b57;
+  --fg-3: #66707d;
+  --fg-on-fill: #ffffff;
+
+  --accent: #0e7490;
+  --accent-hover: #0b5f77;
+  --accent-fg: #ffffff;
+  --accent-soft: rgb(14 116 144 / 0.09);
+  --accent-border: rgb(14 116 144 / 0.38);
+
+  --ok: #15803d;
+  --ok-soft: rgb(21 128 61 / 0.1);
+  --danger: #dc2626;
+  --danger-soft: rgb(220 38 38 / 0.09);
+  --danger-fg: #b91c1c;
+  --warn: #c2410c;
+  --warn-soft: rgb(194 65 12 / 0.1);
+
+  --type-llm: #6d28d9;
+  --type-tool: #2563eb;
+  --type-retrieval: #047857;
+  --type-chain: #475569;
+  --type-llm-soft: color-mix(in srgb, var(--type-llm) 11%, transparent);
+  --type-tool-soft: color-mix(in srgb, var(--type-tool) 10%, transparent);
+  --type-retrieval-soft: color-mix(in srgb, var(--type-retrieval) 11%, transparent);
+  --type-chain-soft: color-mix(in srgb, var(--type-chain) 12%, transparent);
+
+  --on-bar: #ffffff;
+  --bar-error: #dc2626;
+  --bar-timeout: #c2410c;
+
+  --guide: #d3d8e0;
+  --grid: #e9ecf1;
+  --scrim: rgb(20 24 31 / 0.45);
+
+  --json-key: #6d28d9;
+  --json-str: #0f766e;
+  --json-num: #b45309;
+  --json-bool: #be185d;
+  --json-punct: #66707d;
+
+  --elevation-panel: 0 1px 2px rgb(23 32 48 / 0.05), 0 0 0 0.5px rgb(23 32 48 / 0.04);
+  --elevation-pop: 0 10px 28px -8px rgb(23 32 48 / 0.22), 0 2px 6px -2px rgb(23 32 48 / 0.1);
+  --elevation-drawer: 0 -14px 44px -12px rgb(23 32 48 / 0.35);
+}
+
+/* ───────── ② 深色主题取值 ───────── */
+html.dark {
+  color-scheme: dark;
+
+  --page: #0b0e13;
+  --surface: #12161c;
+  --surface-2: #181d25;
+  --surface-3: #1f252f;
+  --line: #232a34;
+  --line-strong: #343d4a;
+
+  --fg: #e7eaef;
+  --fg-2: #aab3c0;
+  --fg-3: #8b95a4;
+  --fg-on-fill: #0b0e13;
+
+  --accent: #22d3ee;
+  --accent-hover: #46dbef;
+  --accent-fg: #06202a;
+  --accent-soft: rgb(34 211 238 / 0.12);
+  --accent-border: rgb(34 211 238 / 0.42);
+
+  --ok: #34d399;
+  --ok-soft: rgb(52 211 153 / 0.13);
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.13);
+  --danger-fg: #fca5a5;
+  --warn: #fbbf24;
+  --warn-soft: rgb(251 191 36 / 0.13);
+
+  --type-llm: #a78bfa;
+  --type-tool: #60a5fa;
+  --type-retrieval: #34d399;
+  --type-chain: #94a3b8;
+  --type-llm-soft: color-mix(in srgb, var(--type-llm) 15%, transparent);
+  --type-tool-soft: color-mix(in srgb, var(--type-tool) 15%, transparent);
+  --type-retrieval-soft: color-mix(in srgb, var(--type-retrieval) 15%, transparent);
+  --type-chain-soft: color-mix(in srgb, var(--type-chain) 16%, transparent);
+
+  --on-bar: #0b0e13;
+  --bar-error: #f87171;
+  --bar-timeout: #fbbf24;
+
+  --guide: #2a323e;
+  --grid: #1a2028;
+  --scrim: rgb(0 0 0 / 0.6);
+
+  --json-key: #c4b5fd;
+  --json-str: #5eead4;
+  --json-num: #fcd34d;
+  --json-bool: #f9a8d4;
+  --json-punct: #8b95a4;
+
+  --elevation-panel: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.4);
+  --elevation-pop: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --elevation-drawer: 0 -14px 44px -12px rgb(0 0 0 / 0.7);
+}
+
+/* ───────── ③ 基础样式 ───────── */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--page);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  button,
+  [role="button"],
+  select,
+  summary {
+    cursor: pointer;
+  }
+  select.appearance-none::picker-icon {
+    display: none;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+}
+
+/* ───────── ③ 组件类 ───────── */
+@layer components {
+  /* 瀑布图的三栏网格：名称 | 时间泳道 | 耗时。
+     窄屏（<640px）改成两行：第一行名称 + 耗时，第二行泳道占满整行。 */
+  .wf {
+    --wf-name: clamp(190px, 31%, 280px);
+    --wf-dur: 5rem;
+  }
+  .wf-grid {
+    display: grid;
+    grid-template-columns: var(--wf-name) minmax(0, 1fr) var(--wf-dur);
+    grid-template-areas: "name lane dur";
+    align-items: center;
+  }
+  .wf-name {
+    grid-area: name;
+  }
+  .wf-lane {
+    grid-area: lane;
+  }
+  .wf-dur {
+    grid-area: dur;
+  }
+  /* 出错 / 超时的时间条加斜纹：除了颜色再多一个"图案"通道，色弱也能分辨 */
+  .hatch {
+    background-image: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--on-bar) 40%, transparent) 0 2px,
+      transparent 2px 6px
+    );
+  }
+  @media (max-width: 639px) {
+    .wf {
+      --wf-dur: 4rem;
+    }
+    .wf-grid {
+      grid-template-columns: minmax(0, 1fr) var(--wf-dur);
+      grid-template-rows: 1.5rem 1.5rem;
+      grid-template-areas:
+        "name dur"
+        "lane lane";
+    }
+  }
+}
+
+/* 尊重系统的"减少动态效果"设置：动画与过渡基本关掉，但内容保持可见 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

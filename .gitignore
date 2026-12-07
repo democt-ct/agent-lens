@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+build/
+dist/
+!web/dist/
+
+# 运行数据
+server/data/
+
+# 前端
+web/node_modules/
+
+# AI 会话临时产物
+.zwork/

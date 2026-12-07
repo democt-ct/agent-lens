@@ -1,0 +1,18 @@
+{
+  "_note": "参考单价：人民币元 / 百万 tokens，2026-11 按各家公开定价页整理的近似值，随时可改；未收录模型 cost=0",
+  "cny_per_usd": 7.2,
+  "models": {
+    "deepseek-chat":     {"label": "DeepSeek-V3",    "input": 2.0, "output": 8.0},
+    "deepseek-reasoner": {"label": "DeepSeek-R1",    "input": 4.0, "output": 16.0},
+    "qwen-turbo":        {"label": "Qwen-2.5 Turbo", "input": 0.3, "output": 0.6},
+    "qwen-plus":         {"label": "Qwen-2.5 Plus",  "input": 0.8, "output": 2.0},
+    "qwen-max":          {"label": "Qwen-2.5 Max",   "input": 2.4, "output": 9.6},
+    "glm-4-flash":       {"label": "GLM-4 Flash",    "input": 0.0, "output": 0.0},
+    "glm-4-air":         {"label": "GLM-4 Air",      "input": 1.0, "output": 1.0},
+    "glm-4-plus":        {"label": "GLM-4 Plus",     "input": 5.0, "output": 10.0},
+    "minimax-m3.1-flash": {"label": "MiniMax-M3.1-Flash", "input": 1.08, "output": 4.32}
+  },
+  "_sources": {
+    "minimax-m3.1-flash": "官方标准价 $0.15 / $0.60 每百万 tokens（2026-10-20 发布，腾讯云开发者社区转述），按 7.2 折人民币；缓存输入价未计"
+  }
+}
