@@ -286,9 +286,6 @@ export default function TracesPage() {
           )
         ) : (
           <>
-            <p className="border-b border-line px-3 py-1.5 text-2xs text-fg-3 lg:hidden">
-              列比较多,左右滑动可以看完整的一行
-            </p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] table-fixed text-sm">
                 <colgroup>

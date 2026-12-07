@@ -428,6 +428,86 @@ export default function ExperimentDetailPage() {
         )
       )}
 
+      {/* 评测发现的问题与异常日志 */}
+      {(() => {
+        const issueRuns = runs.filter((r) => r.status !== "PASS");
+        if (issueRuns.length === 0) return null;
+        const categoryCounts = new Map<string, number>();
+        for (const r of issueRuns) {
+          const reason = r.failure_reason || "";
+          const cat =
+            r.status === "TIMEOUT"
+              ? "单题超时"
+              : reason.includes("步数")
+                ? "步数超限 / 过度检索"
+                : reason.includes("过度检索") || reason.includes("多余工具")
+                  ? "陷阱桶越界调工具"
+                  : reason.includes("无证据引用") || reason.includes("幻觉")
+                    ? "引用幻觉 / 证据未对齐"
+                    : r.status === "ERROR"
+                      ? "调用异常"
+                      : "其他未通过";
+          categoryCounts.set(cat, (categoryCounts.get(cat) ?? 0) + 1);
+        }
+        return (
+          <Panel className="overflow-hidden border-danger/25">
+            <div className="flex flex-wrap items-center gap-2 border-b border-line bg-danger-soft/40 px-4 py-2.5">
+              <IconTriangleAlert size={15} className="shrink-0 text-danger-fg" />
+              <h2 className="text-sm font-semibold text-fg">评测发现的问题日志</h2>
+              <span className="rounded-sm bg-danger-soft px-1.5 py-0.5 font-mono text-2xs font-medium text-danger-fg tabular-nums">
+                {issueRuns.length} 条异常
+              </span>
+              <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                {Array.from(categoryCounts.entries()).map(([cat, cnt]) => (
+                  <span
+                    key={cat}
+                    className="rounded-sm border border-line bg-surface px-2 py-0.5 text-2xs text-fg-2 tabular-nums"
+                  >
+                    {cat} ×{cnt}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="divide-y divide-line">
+              {issueRuns.map((run, idx) => (
+                <div key={run.id} className="flex flex-wrap items-start gap-3 px-4 py-2.5 text-xs">
+                  <span className="mt-0.5 shrink-0 font-mono text-2xs text-fg-3 tabular-nums">
+                    #{idx + 1}
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <EvalStatusBadge status={run.status} />
+                      <BucketBadge bucket={run.bucket} />
+                      <span className="truncate font-medium text-fg" title={run.input}>
+                        {run.input}
+                      </span>
+                    </div>
+                    <p className="text-fg-2">
+                      <span className="font-medium text-danger-fg">异常日志：</span>
+                      {run.failure_reason || (run.status === "TIMEOUT" ? "单题执行超时" : "评测未通过")}
+                    </p>
+                    {run.actual_tools && run.actual_tools.length > 0 && (
+                      <p className="font-mono text-2xs text-fg-3">
+                        实际调用链 ({run.actual_tools.length} 步)：{run.actual_tools.join(" → ")}
+                      </p>
+                    )}
+                  </div>
+                  {run.trace_id && (
+                    <Link
+                      to={withSearch(`/traces/${run.trace_id}`, location.search)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-line bg-surface px-2 py-1 text-2xs font-medium text-accent hover:border-accent"
+                    >
+                      查看轨迹
+                      <IconArrowUpRight size={11} />
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Panel>
+        );
+      })()}
+
       {/* 逐题结果 */}
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
@@ -517,7 +597,6 @@ export default function ExperimentDetailPage() {
           />
         ) : (
           <>
-            <p className="border-b border-line px-3 py-1.5 text-2xs text-fg-3 xl:hidden">列比较多,左右滑动可以看完整的一行</p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[960px] table-fixed text-sm">
                 <colgroup>

@@ -5,8 +5,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { deleteExperiment, listDatasets, listExperiments } from "../api";
 import type { DatasetOut, ExperimentOut, ExperimentStatus } from "../types";
 import { cn } from "../lib/cn";
-import { formatPercent, formatSignedPercent, formatTime } from "../lib/format";
-import { EXPERIMENT_STATUS_LABEL } from "../lib/eval";
+import { formatPercent, formatScore, formatSignedPercent, formatTime } from "../lib/format";
 import { findComparePeer, getBaselineMap, setDatasetBaseline, type BaselineMap } from "../lib/baselines";
 import { useInterval } from "../lib/hooks";
 import { ExperimentStatusBadge } from "../components/Badge";
@@ -17,8 +16,8 @@ import { ConfirmDialog } from "../components/Modal";
 import { EmptyState, ErrorState, LoadingBar, TableSkeleton } from "../components/States";
 import { Button, Panel, Progress } from "../components/ui";
 
-/** 列宽(px):勾选 / 实验(自适应)/ 数据集 / 状态 / 进度 / 通过率 / 创建时间 / 操作 */
-const COLS: Array<number | undefined> = [40, undefined, 144, 88, 128, 136, 152, 144];
+/** 列宽(px):勾选 / 实验(含数据集与时间)/ 状态与进度 / 得分与异常 / 操作 */
+const COLS: Array<number | undefined> = [40, undefined, 128, 176, 224];
 const TH = "h-9 px-3 text-left text-2xs font-medium text-fg-3 whitespace-nowrap";
 const TD = "px-3 py-2.5 align-middle";
 
@@ -403,7 +402,7 @@ export default function ExperimentsPage() {
       <Panel className="overflow-hidden">
         {reloading && <LoadingBar />}
         {phase === "loading" ? (
-          <TableSkeleton cols={8} label="正在加载评测实验" />
+          <TableSkeleton cols={5} label="正在加载评测实验" />
         ) : phase === "error" ? (
           <ErrorState
             title="实验列表加载失败"
@@ -446,11 +445,8 @@ export default function ExperimentsPage() {
           />
         ) : (
           <>
-            <p className="border-b border-line px-3 py-1.5 text-2xs text-fg-3 xl:hidden">
-              列比较多,左右滑动可以看完整的一行
-            </p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] table-fixed text-sm">
+              <table className="w-full table-fixed text-sm">
                 <colgroup>
                   {COLS.map((width, index) =>
                     width ? <col key={index} style={{ width }} /> : <col key={index} />,
@@ -461,12 +457,9 @@ export default function ExperimentsPage() {
                     <th scope="col" className={`${TH} w-10 text-center`}>
                       <span className="sr-only">选择</span>
                     </th>
-                    <th scope="col" className={TH}>实验</th>
-                    <th scope="col" className={TH}>数据集</th>
-                    <th scope="col" className={TH}>状态</th>
-                    <th scope="col" className={TH}>进度</th>
-                    <th scope="col" className={`${TH} text-right`}>通过率</th>
-                    <th scope="col" className={TH}>创建时间</th>
+                    <th scope="col" className={TH}>实验与数据集</th>
+                    <th scope="col" className={TH}>状态与进度</th>
+                    <th scope="col" className={`${TH} text-right`}>得分与异常</th>
                     <th scope="col" className={`${TH} text-right`}>操作</th>
                   </tr>
                 </thead>
@@ -488,15 +481,18 @@ export default function ExperimentsPage() {
                       baseRow.metrics_summary.total > 0
                         ? metrics.pass_rate - baseRow.metrics_summary.pass_rate
                         : null;
+                    const detailHref = withSearch(`/experiments/${row.id}`, location.search);
+                    const failedCount = metrics ? Math.max(0, metrics.total - metrics.passed) : 0;
                     return (
                       <tr
                         key={row.id}
+                        onClick={() => navigate(detailHref)}
                         className={cn(
-                          "border-b border-line transition-colors duration-100 last:border-b-0 hover:bg-surface-2 focus-within:bg-accent-soft motion-reduce:transition-none",
+                          "cursor-pointer border-b border-line transition-colors duration-100 last:border-b-0 hover:bg-surface-2 focus-within:bg-accent-soft motion-reduce:transition-none",
                           checked && "bg-accent-soft/60",
                         )}
                       >
-                        <td className={`${TD} text-center`}>
+                        <td className={`${TD} text-center`} onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             aria-label={`选择实验 ${row.name}`}
@@ -509,21 +505,25 @@ export default function ExperimentsPage() {
                         </td>
                         <td className={TD}>
                           <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => navigate(withSearch(`/experiments/${row.id}`, location.search))}
-                              className="min-w-0 truncate text-left font-medium text-fg outline-none hover:text-accent"
+                            <Link
+                              to={detailHref}
+                              onClick={(e) => e.stopPropagation()}
+                              className="min-w-0 truncate text-left font-medium text-fg outline-none hover:text-accent hover:underline"
                               title={row.name}
                             >
                               {row.name}
-                            </button>
+                            </Link>
                             {isBase && (
                               <span className="shrink-0 rounded-sm border border-warn/30 bg-warn-soft px-1.5 py-0.5 text-[10px] font-medium text-warn">
                                 基线
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 flex items-center gap-2 text-2xs text-fg-3">
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-fg-3">
+                            <span className="truncate text-fg-2" title={datasetName(row.dataset_id)}>
+                              {datasetName(row.dataset_id)}
+                            </span>
+                            <span>·</span>
                             {row.tag && (
                               <span className="rounded-sm bg-surface-3 px-1 font-mono text-fg-2" title="版本标签">
                                 {row.tag}
@@ -531,35 +531,29 @@ export default function ExperimentsPage() {
                             )}
                             <span className="font-mono">{row.config?.target?.type ?? "-"}</span>
                             {row.config?.target?.type === "mock" && row.config.target.mock_profile && (
-                              <span className="font-mono">· {row.config.target.mock_profile}</span>
+                              <span className="font-mono">({row.config.target.mock_profile})</span>
                             )}
                             {row.config?.target?.type === "openai" && row.config.target.model && (
-                              <span className="truncate font-mono" title={row.config.target.model}>· {row.config.target.model}</span>
+                              <span className="truncate font-mono" title={row.config.target.model}>({row.config.target.model})</span>
                             )}
+                            <span>·</span>
+                            <time dateTime={row.created_at} className="font-mono tabular-nums">
+                              {formatTime(row.created_at)}
+                            </time>
                           </p>
                         </td>
-                        <td className={`${TD} truncate text-xs text-fg-2`} title={datasetName(row.dataset_id)}>
-                          {datasetName(row.dataset_id)}
-                        </td>
                         <td className={TD}>
-                          <ExperimentStatusBadge status={row.status} />
-                        </td>
-                        <td className={`${TD}`}>
-                          {row.status === "RUNNING" ? (
-                            <Progress
-                              value={row.completed_count}
-                              max={row.total_count}
-                              label={
-                                <span className="font-mono tabular-nums">
-                                  {row.completed_count} / {row.total_count}
-                                </span>
-                              }
-                            />
-                          ) : (
-                            <span className="font-mono text-xs text-fg-2 tabular-nums">
-                              {row.completed_count} / {row.total_count}
-                            </span>
-                          )}
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-1.5">
+                              <ExperimentStatusBadge status={row.status} />
+                              <span className="font-mono text-2xs text-fg-3 tabular-nums">
+                                {row.completed_count}/{row.total_count}
+                              </span>
+                            </div>
+                            {row.status === "RUNNING" && (
+                              <Progress value={row.completed_count} max={row.total_count} />
+                            )}
+                          </div>
                         </td>
                         <td className={`${TD} text-right font-mono text-xs tabular-nums`}>
                           {metrics && metrics.total > 0 ? (
@@ -576,29 +570,32 @@ export default function ExperimentsPage() {
                                     {formatSignedPercent(deltaVsBase)}
                                   </span>
                                 )}
-                                <span className="font-medium text-fg">{formatPercent(metrics.pass_rate)}</span>
+                                <span className="font-medium text-fg">均分 {formatScore(metrics.avg_score)}</span>
+                                <span className="text-fg-3">({formatPercent(metrics.pass_rate)})</span>
                               </div>
-                              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-3">
-                                <div
-                                  className={cn(
-                                    "h-full rounded-full",
-                                    metrics.pass_rate >= 0.8 ? "bg-ok" : metrics.pass_rate < 0.5 ? "bg-danger" : "bg-accent",
-                                  )}
-                                  style={{ width: `${Math.round(metrics.pass_rate * 100)}%` }}
-                                />
+                              <div className="flex items-center gap-2 text-2xs">
+                                <span className="text-ok">{metrics.passed} 通过</span>
+                                {failedCount > 0 ? (
+                                  <span className="font-medium text-danger-fg">{failedCount} 异常</span>
+                                ) : (
+                                  <span className="text-fg-3">0 异常</span>
+                                )}
                               </div>
                             </div>
                           ) : (
                             <span className="text-fg-3">-</span>
                           )}
                         </td>
-                        <td className={`${TD} text-xs text-fg-3`}>
-                          <time dateTime={row.created_at} className="font-mono tabular-nums">
-                            {formatTime(row.created_at)}
-                          </time>
-                        </td>
-                        <td className={`${TD} text-right`}>
-                          <div className="inline-flex items-center justify-end gap-0.5">
+                        <td className={`${TD} text-right`} onClick={(e) => e.stopPropagation()}>
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => navigate(detailHref)}
+                              title="单独打开查看详细指标与异常日志"
+                            >
+                              查看结果
+                            </Button>
                             {peerInfo && (
                               <Button
                                 variant="ghost"
@@ -665,7 +662,7 @@ export default function ExperimentsPage() {
               </table>
             </div>
             <p className="border-t border-line px-3 py-1.5 text-2xs text-fg-3">
-              {EXPERIMENT_STATUS_LABEL.RUNNING}的实验会每 2 秒自动刷新;点实验名看逐题结果与 KPI。
+              点击任意行或「查看结果」打开完整报告与异常日志；勾选两个同数据集实验可做 A/B 双树对比。
             </p>
           </>
         )}
