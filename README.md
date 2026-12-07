@@ -1,109 +1,84 @@
-# AgentLens —— Agent 可观测与回归平台（产品总纲）
+# AgentLens · 轻量自托管 Agent 可观测与 A/B 回归评测平台
 
-> 一句话使命：Agent 上线后不该是黑盒。答错了要知道为什么，改坏了要立刻告警，花的每一个 token 都要有去处。
-> 形态：Python 采集 SDK + 服务端 + 面板，开源自托管。对标 Langfuse（YC/红杉）在中国生态位的空缺。
-> 立项：2026-10-20。主人：张磊。产品出身为真——实习的工单智能体上线即黑盒，这是踩过的问题，不是编的。
+> 调研 Langfuse v4（6 组件、生产需 K8s）对中小团队单机私有化过重后，自研轻量自托管观测与评测平台：打通零侵入线上轨迹追踪、国产模型成本核算与分桶 A/B 回归对比，已实战接入 [研枢（Yanshu）](https://github.com/democt-ct/yanshu) 生产链路。
 
-## 为什么是它（立项论证，已确认）
+![Python](https://img.shields.io/badge/Python-3.12-3776ab?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white)
+![SQLite WAL](https://img.shields.io/badge/SQLite-WAL%20idempotent-003b57?logo=sqlite&logoColor=white)
+![React + TypeScript](https://img.shields.io/badge/React%20%2B%20TypeScript-Vite%207-61dafb?logo=react&logoColor=black)
+![Zero-Dep SDK](https://img.shields.io/badge/SDK-Zero%20Third--Party%20Deps-3fa34d)
 
-- **问题真**：Agent 落地团队普遍盲飞；错误定位靠翻日志，prompt 改坏了几天后才发现。
-- **付费方明确**：B 端生产工具，付费逻辑 = 生产事故保险费。实习公司就是典型用户画像。
-- **趋势**：2026「对话→代劳」范式转移的直接后果——Agent 越自主，黑盒代价越高。国外 Langfuse / LangSmith 已用增长验证市场，中文世界全是调研它们的文章、没有跑出来的本土产品。
-- **资产全复用**：五个已有项目全有 trace/评测实践（trace_id 串联、57 条评测集、384 条回归测试）；实习经历就是用户故事；生产环境（天气系统、420 问答）现成可接入；313070.xyz 服务器现成可部署。
+---
 
-## 竞品与差异化
+## 30 秒看懂核心工程亮点
 
-| | Langfuse | LangSmith | AgentLens |
-|---|---|---|---|
-| 部署 | 开源自托管（重） | SaaS 为主 | 轻量自托管（单容器起步） |
-| 中文生态 | 无 | 无 | 企业微信/钉钉告警、国产模型 token 计价 |
-| 回归告警 | 弱 | 一般 | **主攻**：prompt 版本 → 指标对比 → 变差即告警 |
-| 面向 | 国际团队 | LangChain 用户 | 中国中小 Agent 团队 |
+| 维度 | 痛点与架构设计 | 落地成果 |
+| :--- | :--- | :--- |
+| **零依赖纯标准库 SDK** | 业务项目接重型可观测 SDK 易引入依赖冲突与延迟；纯 Python 标准库实现 `contextvars` 异步调用树 + 有界队列后台攒批 + 故障静默降级 | 单机吞吐无阻塞；断网或服务端下线时零侵入兜底，不影响主业务 |
+| **单机轻量存储与国产计价** | SQLite WAL 模式支持高并发读与幂等分片入库；内置 DeepSeek / MiniMax 等国产大模型阶梯单价表 | 零中间件依赖一键启动；穿透 **24 步 / 13.5 万 Token** 长链路精确核算成本 |
+| **线上线下缝合与 A/B 回归** | 设计 `X-AgentLens-Trace-Id` 缝合协议打通线上轨迹与离线评测；支持轨迹一键转分桶用例、`Semaphore` 并发跑批、4 类评分器、异常日志聚合与双树并排 Diff | 15 题三桶实测定位并治理过度检索与越权写工具（`save_note`）缺陷 |
+| **研枢真实排障与治理战果** | 接入研枢上线即捕获并修复「提示词快照污染」「MiniMax 计价缺失」「工作流桥接断链」3 项隐蔽缺陷；Prompt 治理前后同集 A/B 回归对比 | **均分 0.40→0.76 · 工具准确率 66.7%→80.0% · 幻觉率 53.3%→20.0% · Token 成本直降 63.7%** |
 
-差异化不靠嘴说，靠 P0 一周的 Langfuse 亲用笔记来定稿。
+---
 
-## 架构与里程碑（每个模块都被真实需求逼出来）
+## 系统架构与数据闭环
 
-```
-你的 Agent 项目们（患者Agent/天气系统/420问答/企业多专家…）
-   │  埋点
-   ▼
-AgentLens SDK ── 缓冲·批量·异步（P3 高吞吐）      ← 自己写
-   │  POST /ingest（批量 span）
-   ▼
-服务端（FastAPI）── 鉴权/限流/配额（P5）           ← 自己写
-   │
-   ▼
-存储（SQLite→PG）── schema 与索引（P2 聚合查询）    ← 自己写
-   │                    └─ 评测跑批队列+worker（P4）← 自己写（队列练习在此复用）
-   ▼
-面板：trace 瀑布图·成本大盘·评测报告（P2/P4）      ← AI 可帮（前端）
-   │
-   └─ 回归告警：版本对比→企业微信/邮件（P6）        ← 自己写（幂等不丢不重）
+```mermaid
+flowchart LR
+    APP[业务 Agent · 如研枢 /agent/run] -->|contextvars + 有界队列| SDK[Zero-Dep Python SDK]
+    SDK -->|批量分片 POST /ingest| API[FastAPI 服务端]
+    API -->|WAL 幂等入库| DB[(SQLite · traces / spans / datasets / runs)]
+    DB --> UI[React + TS 观测面板<br/>瀑布图 · 异常问题日志 · 双树 Diff]
+    RUNNER[评测 Runner · Semaphore 并发] -->|注入 X-AgentLens-Trace-Id| APP
+    RUNNER -->|4 类评分器 + 最差桶聚合| DB
 ```
 
-| 里程碑 | 建成模块 | 沉下心搞懂 | 验收 |
-|---|---|---|---|
-| **P0** 立项周（本周） | 调研笔记 + 差异化定稿 | 成熟产品的数据模型怎么设计 | Langfuse 自托管跑通 + 接入患者 Agent 用一周 |
-| P1 第一道光 | 最小 SDK + /ingest + 土面板 | 上下文传播（contextvar）、span 树、批量插入 | 患者 Agent 真实调用树在自己面板可见 |
-| P2 面板成型 | 瀑布图 + 成本大盘 | 聚合 SQL、索引设计、慢查询 | 能回答「今天哪个模型花多少钱、最慢 trace 长啥样」 |
-| P3 高吞吐 | SDK 缓冲批量 + 服务端背压 | 写放大、缓冲、背压、采样 | 压测出「每秒多少 span 不丢」，打爆时优雅退化 |
-| P4 评测跑批 | 数据集 + 跑批队列 + worker + 报告 | 有界队列、worker 池、优雅停机 | 患者 Agent 57 条评测集上平台，出分数报告 |
-| P5 多租户配额 | api_key/project 隔离 + 限流 | 令牌桶、数据隔离、配额 | 两项目数据隔离，超配额被限流 |
-| P6 回归告警 | prompt 版本对比 → 告警 | 幂等、不丢不重（WAL 思想） | 故意改坏 prompt，10 分钟内收到恰好一次告警 |
-| P7 上线 | Docker 部署 313070.xyz 子域 | 生产部署与运维 | 实习公司 + 2~3 外部团队真实用一周 |
+---
 
-> 原 agent-runtime 学习项目的 M 系列已全部并入上表（M1/M2→P4，M3/M4→P6，M6→P5）。旧文件夹与队列练习留作 P4 预习，不删。
+## 核心界面预览
 
-## dogfooding 计划（产品的第一条命）
+### 1. A/B 双树并排 Diff（V1 过度检索 vs V2 约束治理 · Token 成本直降 63.7%）
+![A/B 双树并排 Diff](docs/screenshots/compare-dual-tree.png)
 
-1. P1：患者 Agent（已有 trace_id 体系，接入最顺）
-2. P2：天气预警系统 + 420 问答（生产在跑，真实流量）
-3. P4：企业多专家 Agent（评测需求最真实）
-4. P7：实习公司团队 + 外部 2~3 家
+### 2. 实验报告与异常问题日志聚合（分桶通过率 · 根因分类统计 · 一键溯源轨迹）
+![实验详情与异常问题日志](docs/screenshots/experiment-detail-issues.png)
 
-自己就是第一批用户，这不是练习项目，是每天都要用的工具。
+### 3. 长链路执行瀑布图（异步 Span 树 · Token 与国产模型成本核算）
+![研枢长链路瀑布图](docs/screenshots/trace-waterfall.png)
 
-## 技术选型哲学：刻意压简
+---
 
-Python + FastAPI + SQLite（P4 起迁 PG）+ 服务端渲染面板（需要时再上前端框架）+ Docker。
-新名词一个都不加。判断标准只有一条：真实流量逼到非加不可才加。
+## 快速启动与 3 行 SDK 接入
 
-## 规则（「沉下心搞懂」的保障）
+### 1. 本地启动（服务端 + 面板）
 
-1. **自己写**（AI 只许 review 不许代笔）：SDK 核心（span 树/上下文传播）、ingest、批量写入、评测队列 worker、限流、告警幂等。
-2. **AI 可帮**：面板 HTML/CSS、部署脚本、文档、测试脚手架、P0 全部调研。
-3. 卡住超 1 小时可问，格式：「我卡在 X，试了 A 和 B，现象是 Y」。
-4. 每个里程碑：验收过 + 能讲清设计取舍，才算完成。
-5. 面试与论文永远优先：秋招面试周直接停，每周产品时间封顶 10 小时。
+```bash
+# 1) 启动 FastAPI 服务端（内置前端构建产物托管，默认 8800 端口）
+pip install -r server/requirements.txt
+python -m uvicorn server.app.main:app --host 127.0.0.1 --port 8800
 
-## 时间线
-
-2026-10-20 立项 → P0 本周 → P1~P6 主力期（11 月~1 月，与秋招共存）→ P7 一月底上线 → 2027-02 起论文冲刺、产品转维护 → 03 春招带着完整叙事上场。
-
-## 目录
-
-```
-agent-lens/
-├── README.md        ← 本文件（总纲 + 进度）
-├── docs/            ← P0 调研笔记、各里程碑 SPEC（逐个发放）
-├── sdk/             ← P1 起：Python 采集 SDK
-├── server/          ← P1 起：FastAPI 服务端
-├── web/             ← P2 起：面板
-└── deploy/          ← P7：Docker 与部署
+# 2) （可选）前端热更新开发模式
+cd web && npm install && npm run dev
 ```
 
-## 进度
+### 2. 业务 Agent 接入示例（零外部依赖）
 
-- [ ] P0 立项周（进行中，见 docs/P0-立项周.md）
-- [ ] P1 第一道光
-  - 2026-11-24 **第一版已跑通**（AI 施工，待张磊对照学习、验收）：服务端 + SDK + 瀑布图面板。启动：`python -m uvicorn server.app.main:app --port 8800`，再跑 `python test_mock_agent.py`，打开 http://127.0.0.1:8800/traces 。本机 8000 被 Docker 容器 lab-app 占用，所以用 8800；契约与验收记录见 docs/契约-API-v1.md、docs/施工记录-阶段一-*.md
-  - 2026-11-25 **界面 v2 上线**（深/浅主题、时间线主角、KPI + 按模型拆成本、检视器按类型渲染），设计说明见 docs/设计说明-界面v2.md；首页改为不缓存，重新构建即生效
-  - 2026-11-25 **yanshu（研枢）接入已上线**：埋点 + 聊天页「执行轨迹」抽屉，通过 compose 只读挂载 SDK + 环境变量启用，真实提问两次验证通过（面板 project=yanshu，MiniMax-M3.1-Flash 计价已补），见 docs/施工记录-yanshu接入.md §六
-  - 2026-11-26 **阶段二、三评测体系上线**：分桶数据集（JSONL 导入 + 轨迹一键转用例）、评测执行器（mock/HTTP/OpenAI 三种 Target + 四类评分器）、实验报告（桶×指标表、最差桶标红）、A/B 对比页与双树并排 Diff。测试：server 13 用例 + SDK 9 用例全过，界面联调过。yanshu 70 题实跑未做（可选）。见 docs/施工记录-阶段二三-评测体系.md
-- [ ] P2 面板成型
-- [ ] P3 高吞吐写入
-- [ ] P4 评测跑批
-- [ ] P5 多租户与配额
-- [ ] P6 回归告警
-- [ ] P7 上线与首批用户
+```python
+from agentlens import Tracer
+
+tracer = Tracer(endpoint="http://127.0.0.1:8800", project_id="yanshu")
+
+with tracer.trace(user_query="对比 LGP-DETR 与 Lite-DETR") as trace:
+    with tracer.span("llm", name="MiniMax-M3.1-Flash", model="minimax-m3.1-flash") as llm:
+        llm.set_usage(prompt_tokens=1200, completion_tokens=300)
+    with tracer.span("retrieval", name="search_knowledge"):
+        ...
+```
+
+---
+
+## 工程文档索引
+
+- 选型论证：[为什么不用 Langfuse](docs/面试弹药-为什么不用Langfuse.md)
+- 接口与数据结构契约：[契约-API-v1](docs/契约-API-v1.md) · [评测体系契约与施工方案](docs/契约与施工方案-阶段二三-评测体系.md)
+- 施工与验收记录：[SDK 实现](docs/施工记录-阶段一-sdk.md) · [服务端实现](docs/施工记录-阶段一-server.md) · [前端 v2 设计](docs/设计说明-界面v2.md) · [研枢真实接入](docs/施工记录-yanshu接入.md) · [评测体系验收](docs/施工记录-阶段二三-评测体系.md)
